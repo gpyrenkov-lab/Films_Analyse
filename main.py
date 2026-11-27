@@ -7,80 +7,124 @@ from sklearn.model_selection import GridSearchCV
 from sklearn.linear_model import LinearRegression
 from sklearn.preprocessing import OneHotEncoder
 from sklearn.model_selection import train_test_split
+from sklearn.metrics import classification_report,mean_squared_error
+from sklearn.impute import SimpleImputer
+import json
+
+df=pd.read_csv("data/tmdb_5000_movies.csv")
+df1=df.copy()
+
+df1=df1.drop(columns=["tagline", "homepage", "overview"])
+print(df1.head(3))
+print(df1.isna().sum())
+print(df1.info())
+print(df1.describe())
+print(df1.columns)
+
+imputer=SimpleImputer(strategy="most_frequent")
+df1["release_date"]=pd.to_datetime(df1["release_date"])
+df1["year"]=df1["release_date"].dt.year
 
 
-df=pd.read_csv("data/movie_blockbusters.csv")
-print(df.head(3))
-print(df.isna().sum())
-print(df.info())
-print(df.describe())
-print(df.columns)
-print(df["blockbuster"].value_counts())
+df1["genres"]=(df1["genres"].apply(json.loads))
+film_genres=[]
+for film in df1["genres"]:
+    if len(film)>0:
+        film_genres.append(film[0]["name"])
+    else:film_genres.append("Unknown")
+
+df1["only_genres"]=film_genres
+#На данном этапе я решил выбрать из предсатвленных жанров для каждого фильма только первый жанр!
+
+company=[]
+df1["production_companies"]=df1["production_companies"].apply(json.loads)
+for film in df1["production_companies"]:
+    if len(film)>0:
+        company.append(film[0]["name"])
+    else:company.append("Not a Company")
+df1["company"]=company
+company_counts=df1["company"].value_counts()
+df1.loc[df1["company"].isin(company_counts[company_counts <= 10].index), "company"]= "Not popular"
+
+df1["production_countries"]=df1["production_countries"].apply(json.loads)
+countries=[]
+for country in df1["production_countries"]:
+    if len(country)>0:
+        countries.append(country[0]["iso_3166_1"])
+    else:countries.append("Unknown")
+df1["country"]=countries
+df1.loc[df1["country"].isin(df1["country"].value_counts()[df1["country"].value_counts()<=10].index),"country"]="Unknown"
 # ЗАКОНЧИЛИ ПЕРВИЧНЫЙ ОСМОТР И ОБРАБОТКУ ДАННЫХ
 
 # ----------------------------------
 # НАЧИНАЕМ ПРОВЕРКУ РАЛИЧНЫЙ ГИПОТЕЗ
+#
+# # 2. ТЕПЕРЬ УЗНАЕМ НАСКОЛЬКО СИЛЬНО СВЗАН РЕЙТИНГ С БЮДЖЕТОМ ФИЛЬМА
 
-# 1.УЗНАЕМ НАСКОЛЬК СИЛЬНО СВЯЗАН БЮДЖЕТ ФИЛЬМА С ГОДОМ ВЫПУСКА
-
-year=df["year"]
-budget_usd=df["budget_usd"]
-correalion1=year.corr(budget_usd).round(2)
-print(correalion1)
-sns.scatterplot(data=df,x="year",y="budget_usd")
+plt.figure(figsize=(10,5))
+plt.scatter(
+    df1["vote_average"],
+    df1["budget"]
+)
+plt.xlabel("Vote_Average")
+plt.ylabel("Budget")
+plt.title("Vote_Average VS  Budget")
 # plt.show()
+# Очень интересный график.Видно что бюджет фильма очень плохо линейно связан с рейтингом фильма.
+# Большинство фильмов расположены в диапазоне рейтинга  от 4.5 до 8
 
-# 2. ТЕПЕРЬ УЗНАЕМ НАСКОЛЬКО СИЛЬНО СВЗАН РЕЙТИНГ С БЮДЖЕТОМ ФИЛЬМА
 
-rating=df["rating"]
-x2=df["budget_usd"]
-correlation2=rating.corr(budget_usd).round(2)
-correlation2_spearman=rating.corr(budget_usd,method="spearman")
-print(correlation2)
-print(correlation2_spearman)
-sns.scatterplot(data=df,x="rating",y="budget_usd")
+
+# # 3. ТЕПЕРЬ УЗНАЕМ НАСКОЛЬКО СИЛЬНО ЗАВИСИТ КОЛ-ВО ЛЮДЕЙ,ГОЛОСОВАВШИХ НА РЕЙТИНГ ФИЛЬМА
+plt.figure(figsize=(10,5))
+plt.scatter(
+    df1["vote_count"],
+    df1["budget"]
+)
+plt.xlabel("vote_count")
+plt.ylabel("budget")
+plt.title("vote_count VS  budget")
 # plt.show()
+# Здесь по графику можно заметить что связь линейная между этими 2-мя признаками слабая.Большинство значений
+# 2000 голосовавших
 
-# 3. ТЕПЕРЬ УЗНАЕМ НАСКОЛЬКО СИЛЬНО ЗАВИСИТ КОЛ-ВО ЛЮДЕЙ,ГОЛОСОВАВШИХ И РЕЙТИНГ ФИЛЬМА
-vote=df["vote_count"]
-correalion3=vote.corr(rating)
-print(correalion3)
-sns.scatterplot(data=df,x="vote_count",y="rating")
+# 4.Посмотрим насколько сильно связаны бюджет фильма от его года выхода
+plt.figure(figsize=(10,5))
+plt.scatter(
+    df1["year"],
+    df1["budget"]
+)
+plt.xlabel("year")
+plt.ylabel("budget")
+plt.title("YEAR_VS_BUDGET")
 # plt.show()
-
-# КАКОЕ КОЛ-ВО ФИЛЬМОВ БЫЛО СНЯТО В КАЖДОМ ДЕСЯТИЛЕТИИ
-sns.countplot(data=df,x="decade")
-# plt.show()
-
-
-# У БЛОКБАСТЕРОВ БЮДЖЕТ ВЫШЕ ЧЕМ У ОБЫЧНЫХ ФИЛЬМОВ?
-median_bud_blockbuster=df[df["blockbuster"]==1]["budget_usd"].median()
-median_default_blockbuster=df[df["blockbuster"]==0]["budget_usd"].median()
-print(median_bud_blockbuster)
-print(median_default_blockbuster)
-
-
-
-
+# На этом графике отчетливо видно насколько сильно возрос бюджет фильмов в 21 веке по сравнению с 20
 
 
 # ПЕРЕХОДИМ К ОБУЧЕНИЮ  МОДЕЛЕЙ ДЛЯ РАЗЛИЧНЫХ ЗАДАЧ
 # 1.1 СПЕРВА ОБУЧИМ МНОЖЕСТВЕННУЮ ЛИНЕЙНУЮ РЕГРЕССИЮ
 # ПЫТАЕМСЯ ПРЕДСКАЗАТЬ РЕЙТИНГ ФИЛЬМА ИСПОЛЬЗУЯ САМЫЕ ОСНОВНЫЕ КОЛИЧЕСТВЕННЫЕ ПРИЗНАКИ
-X_linear_regression1=df[["year","runtime_min","budget_usd","revenue_usd","popularity"]]
-y=df["rating"]
+X_linear_regression1=df1[["runtime", "budget", "revenue", "popularity", "year"]]
+y=df1["vote_average"]
 linear_model1=LinearRegression()
 X_train_lr1,X_test_lr1,y_train_lr1,y_test_lr1=train_test_split(X_linear_regression1,y,random_state=42)
+X_train_lr1_imputer=imputer.fit_transform(X_train_lr1)
+X_test_lr1_imputer=imputer.transform(X_test_lr1)
 
 
-linear_model1.fit(X_train_lr1, y_train_lr1)
-predictions=linear_model1.predict(X_test_lr1)
-R2=(linear_model1.score(X_test_lr1,y_test_lr1 ))
-print(f"R2:{R2}")
-residuals_abs_linear_model=abs(y_test_lr1-predictions)
-print(residuals_abs_linear_model)
+linear_model1.fit(X_train_lr1_imputer, y_train_lr1)
+predictions_lr1=linear_model1.predict(X_test_lr1_imputer)
+predictions_lr1_train=linear_model1.predict(X_train_lr1_imputer)
+MSE_test_lr1=mean_squared_error(y_test_lr1, predictions_lr1)
+MSE_train_lr1=mean_squared_error(y_train_lr1, predictions_lr1_train)
+R2_lr1=(linear_model1.score(X_test_lr1_imputer,y_test_lr1 ))
+print(f"R2:{R2_lr1}")
+
+residuals_abs_linear_model=abs(y_test_lr1 - predictions_lr1)
+print(f"MSE_train_lr1:{MSE_train_lr1}")
+print(f"MSE_test_lr1:{MSE_test_lr1}")
 # из результатов предсказний можно понять что линейная регрессия, используя данные признаки довольно плохо выполняет свою задачу
-df_for_linear_model=pd.DataFrame({"predictions":predictions.round(2),"residuals":residuals_abs_linear_model.round(2),"real_target":y_test_lr1,"decade":df.loc[y_test_lr1.index,"decade"]})
+df_for_linear_model=pd.DataFrame({"predictions":predictions_lr1.round(2), "residuals":residuals_abs_linear_model.round(2), "real_target":y_test_lr1, "year":df1.loc[y_test_lr1.index, "year"]})
 print(df_for_linear_model)
 # получили таблицу для более удобной визуализации ошибок модели
 plt.figure(figsize=(10,5))
@@ -91,28 +135,97 @@ plt.scatter(
 plt.title("RESIDUALS_vs_TARGET")
 plt.xlabel("real_target")
 plt.ylabel("residuals")
-# plt.show()
+plt.show()
 # данный график нам показывает при каких реальных значениях рейтинга модель  совершает наиболее значительные ошибки!
 
 plt.figure(figsize=(10,5))
 plt.bar(
-    df_for_linear_model["decade"],
+    df_for_linear_model["year"],
     df_for_linear_model["residuals"])
+plt.xlabel("year")
+plt.ylabel("residuals")
 plt.title("RESIDUALS_DECADE")
 # plt.show()
-# Здесь мы определили в каких десятилетях модель совершала наибольшие ошибки
-# Вывод наша модель довольно плохо предсказывает рейтинг и основной причиной этому служит именно нехватка признаков
+# # Здесь мы определили в каких десятилетях модель совершала наибольшие ошибки
+# # Вывод наша модель довольно плохо предсказывает рейтинг и основной причиной этому служит именно нехватка признаков
+# # -----------------------
+# # 1.2 Добавим в нашу модель дополнительные категориальные признаки(преобразовав их в бинарные) и посмотрим как измениться качество нашей модели
+#
+#
+cat=["only_genres","company","country"]
+kol=X_linear_regression1.columns
+X_linear_regression2=df1[[X_linear_regression1.columns,"only_genres","company","country"]]
+encoder=OneHotEncoder(sparse_output=False,handle_unknown="ignore",drop="first")
 
-# 1.2 Добавим в нашу модель дополнительные категориальные признаки(преобразовав их в бинарные) и посмотрим как измениться качество нашей модели
-print(df.dtypes)
-print(df.dtypes[df.dtypes=="str"].index)
-# encoder=OneHotEncoder(sparse_output=False,handle_unknown="ignore")
-# genre_encoded=(encoder.fit_transform(df[["genre"]]))
-# genre_df=pd.DataFrame(
-#     genre_encoded,
-#     columns=encoder.get_feature_names_out(["genre"]),
-#     index=df.index
-# )
-# X2_linear_model=pd.concat([X_linear_regression1,genre_df,df["profit_usd"]],axis=1)
-# print(X2_linear_model)
+X_train_lr2,X_test_lr2,y_train_lr2,y_test_lr2=train_test_split(X_linear_regression1,y,random_state=42)
+X_train_lr2_encoded=encoder.fit_transform(X_train_lr2[cat])
+X_test_lr2_encoded=encoder.transform(X_test_lr2[cat])
+X_train_lr2_final=np.concatenate([kol,X_train_lr2_encoded],axis=1)
+X_test_lr2_final=np.concatenate([kol,X_test_lr2_encoded],axis=1)
+print(X_train_lr2_final.head(3))
 
+linear_model2=LinearRegression()
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+print(f"Жанров:{df1["only_genres"].nunique()}")
+print(f"Компаний:{df1["company"].nunique()}")
+print(f"Стран:{df1["country"].nunique()}")
+
+
+
+# # Для жанра ситуация схожа с признаков "decade" следовательно также используем OneHotEncoder
+#
+# X_linear_regression2=df[["year","runtime_min","budget_usd","revenue_usd","popularity","genre","decade"]]
+# y=df["rating"]
+# X_train_lr2,X_test_lr2,y_train_lr2,y_test_lr2=train_test_split(X_linear_regression2,y,random_state=42)
+# X_train_numeric_lr2=X_train_lr2.drop(columns=["genre","decade"])
+# X_test_numeric_lr2=X_test_lr2.drop(columns=["genre","decade"])
+#
+#
+# encoder=OneHotEncoder(drop="first",sparse_output=False,handle_unknown="ignore")
+# X_encoded_train_lr_2=(encoder.fit_transform(X_train_lr2[["genre","decade"]]))
+# X_encoded_test_lr_2=(encoder.transform(X_test_lr2[["genre","decade"]]))
+#
+# X_train_lr2_final=np.concatenate([X_encoded_train_lr_2,X_train_numeric_lr2],axis=1)
+# X_test_lr2_final=np.concatenate([X_encoded_test_lr_2,X_test_numeric_lr2],axis=1)
+#
+# model_lr2=LinearRegression()
+# model_lr2.fit(X_train_lr2_final,y_train_lr2)
+# predictions_lr2=model_lr2.predict(X_test_lr2_final)
+# R2_lr2=model_lr2.score(X_test_lr2_final,y_test_lr2)
+# print(f"R2:{R2_lr2} ")
+# MSE_lr2=mean_squared_error(y_test_lr2,predictions_lr2)
+# # print(f"MSE1:{MSE_lr1}")
+# # print(f"MSE2:{MSE_lr2}")
+# # print(f"R2:{R2_lr1}")
+#
+#
+# print("Предсказания первой модели:")
+# print(predictions_lr1[:10])
+#
+# print("Предсказания второй модели:")
+# print(predictions_lr2[:10])
+#
+# print("Максимальная разница:")
+# print(np.max(np.abs(predictions_lr1 - predictions_lr2)))
