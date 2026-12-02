@@ -3,12 +3,13 @@ from sklearn.ensemble import RandomForestClassifier
 import numpy as np
 import seaborn as sns
 import matplotlib.pyplot as plt
-from sklearn.model_selection import GridSearchCV
 from sklearn.linear_model import LinearRegression
-from sklearn.preprocessing import OneHotEncoder
-from sklearn.model_selection import train_test_split
-from sklearn.metrics import classification_report,mean_squared_error
+from sklearn.preprocessing import OneHotEncoder,StandardScaler
+from sklearn.model_selection import train_test_split,GridSearchCV
+from sklearn.metrics import classification_report,mean_squared_error,r2_score
 from sklearn.impute import SimpleImputer
+from sklearn.pipeline import Pipeline
+from sklearn.compose import ColumnTransformer
 import json
 
 df=pd.read_csv("data/tmdb_5000_movies.csv")
@@ -44,7 +45,7 @@ for film in df1["production_companies"]:
     else:company.append("Not a Company")
 df1["company"]=company
 company_counts=df1["company"].value_counts()
-df1.loc[df1["company"].isin(company_counts[company_counts <= 10].index), "company"]= "Not popular"
+df1.loc[df1["company"].isin(company_counts[company_counts<=10].index),"company"]="Not_popular"
 
 df1["production_countries"]=df1["production_countries"].apply(json.loads)
 countries=[]
@@ -125,7 +126,7 @@ print(f"MSE_train_lr1:{MSE_train_lr1}")
 print(f"MSE_test_lr1:{MSE_test_lr1}")
 # из результатов предсказний можно понять что линейная регрессия, используя данные признаки довольно плохо выполняет свою задачу
 df_for_linear_model=pd.DataFrame({"predictions":predictions_lr1.round(2), "residuals":residuals_abs_linear_model.round(2), "real_target":y_test_lr1, "year":df1.loc[y_test_lr1.index, "year"]})
-print(df_for_linear_model)
+# print(df_for_linear_model)
 # получили таблицу для более удобной визуализации ошибок модели
 plt.figure(figsize=(10,5))
 plt.scatter(
@@ -154,78 +155,97 @@ plt.title("RESIDUALS_DECADE")
 #
 cat=["only_genres","company","country"]
 kol=X_linear_regression1.columns
-X_linear_regression2=df1[[X_linear_regression1.columns,"only_genres","company","country"]]
-encoder=OneHotEncoder(sparse_output=False,handle_unknown="ignore",drop="first")
-
-X_train_lr2,X_test_lr2,y_train_lr2,y_test_lr2=train_test_split(X_linear_regression1,y,random_state=42)
-X_train_lr2_encoded=encoder.fit_transform(X_train_lr2[cat])
-X_test_lr2_encoded=encoder.transform(X_test_lr2[cat])
-X_train_lr2_final=np.concatenate([kol,X_train_lr2_encoded],axis=1)
-X_test_lr2_final=np.concatenate([kol,X_test_lr2_encoded],axis=1)
-print(X_train_lr2_final.head(3))
-
-linear_model2=LinearRegression()
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-print(f"Жанров:{df1["only_genres"].nunique()}")
-print(f"Компаний:{df1["company"].nunique()}")
-print(f"Стран:{df1["country"].nunique()}")
-
-
-
-# # Для жанра ситуация схожа с признаков "decade" следовательно также используем OneHotEncoder
-#
-# X_linear_regression2=df[["year","runtime_min","budget_usd","revenue_usd","popularity","genre","decade"]]
-# y=df["rating"]
-# X_train_lr2,X_test_lr2,y_train_lr2,y_test_lr2=train_test_split(X_linear_regression2,y,random_state=42)
-# X_train_numeric_lr2=X_train_lr2.drop(columns=["genre","decade"])
-# X_test_numeric_lr2=X_test_lr2.drop(columns=["genre","decade"])
+# print(kol)
 #
 #
-# encoder=OneHotEncoder(drop="first",sparse_output=False,handle_unknown="ignore")
-# X_encoded_train_lr_2=(encoder.fit_transform(X_train_lr2[["genre","decade"]]))
-# X_encoded_test_lr_2=(encoder.transform(X_test_lr2[["genre","decade"]]))
+# print(f"Жанров:{df1["only_genres"].nunique()}")
+# print(f"Компаний:{df1["company"].nunique()}")
+# print(f"Стран:{df1["country"].nunique()}")
 #
-# X_train_lr2_final=np.concatenate([X_encoded_train_lr_2,X_train_numeric_lr2],axis=1)
-# X_test_lr2_final=np.concatenate([X_encoded_test_lr_2,X_test_numeric_lr2],axis=1)
-#
-# model_lr2=LinearRegression()
-# model_lr2.fit(X_train_lr2_final,y_train_lr2)
-# predictions_lr2=model_lr2.predict(X_test_lr2_final)
-# R2_lr2=model_lr2.score(X_test_lr2_final,y_test_lr2)
-# print(f"R2:{R2_lr2} ")
-# MSE_lr2=mean_squared_error(y_test_lr2,predictions_lr2)
-# # print(f"MSE1:{MSE_lr1}")
-# # print(f"MSE2:{MSE_lr2}")
-# # print(f"R2:{R2_lr1}")
-#
-#
-# print("Предсказания первой модели:")
-# print(predictions_lr1[:10])
-#
-# print("Предсказания второй модели:")
-# print(predictions_lr2[:10])
-#
-# print("Максимальная разница:")
-# print(np.max(np.abs(predictions_lr1 - predictions_lr2)))
+# print(df1.columns)
+
+# Для жанра ситуация схожа с признаков "decade" следовательно также используем OneHotEncoder
+
+X_linear_regression2=df1[["year","country","runtime","budget","revenue","popularity","only_genres","company"]]
+y=df1["vote_average"]
+X_train_lr2,X_test_lr2,y_train_lr2,y_test_lr2=train_test_split(X_linear_regression2,y,random_state=42)
+X_train_numeric_lr2=X_train_lr2.drop(columns=["only_genres","country","company"])
+X_test_numeric_lr2=X_test_lr2.drop(columns=["only_genres","country","company"])
+X_train_numeric_lr2_imputer=imputer.fit_transform(X_train_numeric_lr2)
+X_test_numeric_lr2_imputer=imputer.transform(X_test_numeric_lr2)
+
+
+
+
+
+encoder=OneHotEncoder(drop="first",sparse_output=False,handle_unknown="ignore")
+X_encoded_train_lr_2=(encoder.fit_transform(X_train_lr2[["only_genres","country","company"]]))
+X_encoded_test_lr_2=(encoder.transform(X_test_lr2[["only_genres","country","company"]]))
+
+X_train_lr2_final=np.concatenate([X_encoded_train_lr_2,X_train_numeric_lr2_imputer],axis=1)
+X_test_lr2_final=np.concatenate([X_encoded_test_lr_2,X_test_numeric_lr2_imputer],axis=1)
+
+model_lr2=LinearRegression()
+model_lr2.fit(X_train_lr2_final,y_train_lr2)
+predictions_lr2=model_lr2.predict(X_test_lr2_final)
+R2_lr2=r2_score(y_test_lr2,predictions_lr2)
+# print(f"R2_lr2:{R2_lr2} ")
+MSE_lr2=mean_squared_error(y_test_lr2,predictions_lr2)
+# print(f"MSE1:{MSE_test_lr1}")
+# print(f"MSE2:{MSE_lr2}")
+# print(f"R2_lr1:{R2_lr1}")
+#R2_lr2:0.049534553406561654
+# MSE1:1.4199816618930083
+# MSE2:1.4199816618930081
+# R2_lr1:0.04953455340656154
+# По результатм качетсва 2-х моделей можно сделать предположение что предсказывать рейтинг фильма благодаря линейной регрессии очень плохая идея
+# поскольку закономерности могут быть вообще не линейными
+
+
+# ТЕПЕРЬ ПЕРЕХОДИМ К ЗАДАЧАМ КЛАССИФИКАЦИИ
+# СОЗДАДИМ ЦЕЛЕВУЮ ПЕРЕМЕННУЮ - "ОКУПИЛСЯ ЛИ ФИЛЬМ?"
+
+df_r_forest=df1.drop(columns=["genres","production_companies","production_countries"])
+# ВОЗЬМЕМ ЗА ОСНОВУ ДАТАФРЕЙМ КОТОРЫЙ ИСПОЛЬЗОВАЛИ ДЛЯ ПРОШЛЫХ МОДЕЛЕЙ
+
+df_r_forest["profitable"]=(df_r_forest["revenue"]>df_r_forest["budget"]).astype(int)
+print(df_r_forest["profitable"].value_counts())
+# Можно заметить что сильного дисбаланса классов не прослеживается:
+# 1    2585
+# 0    2218
+print(df_r_forest.columns)
+X_r_forest=df_r_forest[["runtime","budget","year","only_genres","company","country"]]
+y_r_forest=df_r_forest["profitable"]
+X_train_r_f,X_test_r_f,y_train_r_f,y_test_r_f=train_test_split(X_r_forest,y_r_forest,random_state=42,test_size=0.2,stratify=y_r_forest)
+cat_r_f=X_r_forest.columns[X_r_forest.dtypes=="str"]
+col_r_f=X_r_forest.columns[X_r_forest.dtypes!="str"]
+# ОПРЕДЕЛИЛИ НАШИ КОЛИЧЕСТВЕННЫЕ И КАТЕГОРИАЛЬНЫЕ ПРИЗНАКИ
+
+pipeline_r_f=Pipeline([
+    ("scaler",StandardScaler()),
+    ("encoder",OneHotEncoder(sparse_output=False,handle_unknown="ignore",drop="first"))
+])
+
+itog_preprocessing_r_f=ColumnTransformer([
+    ("col",StandardScaler(),col_r_f),
+    ("cat",OneHotEncoder(sparse_output=False,handle_unknown="ignore",drop="first"),cat_r_f)
+])
+X_train_r_f_final=itog_preprocessing_r_f.fit_transform(X_train_r_f)
+X_test_r_f_final=itog_preprocessing_r_f.transform(X_test_r_f)
+parametrs={
+    "criterion":["gini","entropy"],
+    "n_estimators":[100,200],
+    "max_depth":[None,10,20],
+    "min_samples_leaf":[1,2],
+    "min_samples_split":[2,5]
+}
+
+
+model_r_f=RandomForestClassifier()
+grid_r_f=GridSearchCV(model_r_f,parametrs,cv=4,scoring="f1",n_jobs=-1)
+grid_r_f.fit(X_train_r_f_final,y_train_r_f)
+best_model=grid_r_f.best_estimator_
+predictions_r_f=best_model.predict(X_test_r_f_final)
+report_r_f=classification_report(y_test_r_f,predictions_r_f)
+print(report_r_f)
+# Пытаемся отнести фильм к классу окупится или нет, еще до показа самого фильма.
