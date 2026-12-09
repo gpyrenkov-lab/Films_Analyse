@@ -1,6 +1,10 @@
 import pandas as pd
 from sklearn.preprocessing import MultiLabelBinarizer
 import json
+from sklearn.model_selection import train_test_split
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler,OneHotEncoder
+from sklearn.compose import ColumnTransformer
 def prepare_data():
     df=pd.read_csv("data/tmdb_5000_movies.csv")
     df1=df.copy()
@@ -61,3 +65,7 @@ def prepare_data():
 
     return df1,genres_df,country_df
 # ЗАКОНЧИЛИ ПЕРВИЧНЫЙ ОСМОТР И ОБРАБОТКУ ДАННЫХ
+
+
+
+

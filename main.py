@@ -13,6 +13,7 @@ from sklearn.compose import ColumnTransformer
 from preprocessing import prepare_data
 from regression import linear_regression1,linear_regression2,regression_compare
 from FEATURE_ENGINERING import feature_engineering_r_forest,feature_engineering_df1
+from classification import r_forest,learning_r_forest,prepare_r_forest,prepare_r_forest_new,learning_r_forest_new
 
 
 df1,genres_df,country_df=prepare_data()
@@ -129,64 +130,25 @@ print("----------------------------------------------------")
 
 # Пытаемся отнести фильм к классу окупится или нет, еще до показа самого фильма.
 df_r_forest=feature_engineering_r_forest(df1)
+df_r_forest=r_forest(df1)
 
+X_train_r_f_final,X_test_r_f_final,y_train_r_f, y_test_r_f=prepare_r_forest(df_r_forest)
+best_model_rndm,best_model_grid,predictions_r_f_grid,predictions_r_f_rndm=learning_r_forest(X_train_r_f_final,X_test_r_f_final,y_train_r_f, y_test_r_f)
+report_r_f_grid = classification_report(y_test_r_f, predictions_r_f_grid)
+report_r_f_rndm = classification_report(y_test_r_f, predictions_r_f_rndm)
+print(df_r_forest.columns)
 print(df_r_forest["profitable"].value_counts())
 # Можно заметить что сильного дисбаланса классов не прослеживается:
 # 1    2585
 # 0    2218
-print(df_r_forest.columns)
-X_r_forest=df_r_forest[["runtime","budget","year","only_genres","company","country"]]
-y_r_forest=df_r_forest["profitable"]
-X_train_r_f,X_test_r_f,y_train_r_f,y_test_r_f=train_test_split(X_r_forest,y_r_forest,random_state=42,test_size=0.2,stratify=y_r_forest)
-cat_r_f=X_r_forest.select_dtypes(include=["str"]).columns
-col_r_f=X_r_forest.select_dtypes(include=["number"]).columns
-# ОПРЕДЕЛИЛИ НАШИ КОЛИЧЕСТВЕННЫЕ И КАТЕГОРИАЛЬНЫЕ ПРИЗНАКИ
-
-pipeline_r_f=Pipeline([
-    ("scaler",StandardScaler()),
-    ("encoder",OneHotEncoder(sparse_output=False,handle_unknown="ignore",drop="first")),
-])
-
-itog_preprocessing_r_f=ColumnTransformer([
-    ("col",StandardScaler(),col_r_f),
-    ("cat",OneHotEncoder(sparse_output=False,handle_unknown="ignore",drop="first"),cat_r_f)
-])
-X_train_r_f_final=itog_preprocessing_r_f.fit_transform(X_train_r_f)
-X_test_r_f_final=itog_preprocessing_r_f.transform(X_test_r_f)
-parametrs_grid={
-    "criterion":["gini","entropy"],
-    "n_estimators":[100,200],
-    "max_depth":[None,10,20],
-    "min_samples_leaf":[1,2],
-    "min_samples_split":[2,5]
-}
 
 
-model_r_f=RandomForestClassifier()
-grid_r_f=GridSearchCV(model_r_f, parametrs_grid, cv=4, scoring="f1", n_jobs=-1)
-grid_r_f.fit(X_train_r_f_final,y_train_r_f)
-best_model_grid=grid_r_f.best_estimator_
-predictions_r_f_grid=best_model_grid.predict(X_test_r_f_final)
-report_r_f_grid=classification_report(y_test_r_f, predictions_r_f_grid)
-# print(report_r_f_grid)
-# Можно сделать вывод: что используя только признаки которые домтупны до показа фильма("popularity" and "vote_average" эти признаки сипользовать нельзя посокльку может возникнуть DataLeakage)  модель достаточно плохо классифицирует оьекты
-# Следующим улучшением будет подбор параметров модели с помощью RandomizedSearchCV
-parametrs_rndm={
-    "criterion":["gini","entropy"],
-    "n_estimators":[100,200,300,400,500],
-    "max_depth":[None,10,20,40,50],
-    "min_samples_leaf":[1,2,4,8],
-    "min_samples_split":[2,5,10,20]}
 
 
-rndm=RandomizedSearchCV(model_r_f,parametrs_rndm,n_iter=20,cv=4,scoring="f1")
-rndm.fit(X_train_r_f_final,y_train_r_f)
-best_model_rndm=rndm.best_estimator_
-predictions_r_f_rndm=best_model_rndm.predict(X_test_r_f_final)
-report_r_f_rndm=classification_report(y_test_r_f,predictions_r_f_rndm)
+
 # print(report_r_f_rndm)
 # print(grid_r_f.best_params_)
-# print(rndm.best_params_)
+# print(rndm_r_f.best_params_)
 # МОЖНО ЗАМЕТИТЬ ЧТО С ИЗМЕНЕНИЕМ С GridSearchCV на RandomizedSearchCV В ЦЕЛОМ НЕ УЛУЧШИЛО КАЧЕСТВО МОДЕЛИ
 # ЛУЧШИЕ ПАРАМЕТРЫ КАЖДОГО МЕТОДА ПОДБОРА ГИПЕРПАРАМЕТРОВ:
 # GridSearchCV: {'criterion': 'entropy', 'max_depth': 10, 'min_samples_leaf': 2, 'min_samples_split': 5, 'n_estimators': 100}
@@ -195,50 +157,12 @@ report_r_f_rndm=classification_report(y_test_r_f,predictions_r_f_rndm)
 # FEATURE ENGINEERING
 
 
-df_r_forest["runtime"]=df_r_forest["runtime"].replace(0,np.nan)
-# Новый признак: стоимость минуты фильма!
-df_r_forest["Budget_per_minute"]=(df_r_forest["budget"]/df_r_forest["runtime"])
 
+#СОЗДАНИЕ НОВОЙ МОДЕЛИ RANDOM_FOREST С ДОБАВЛЕНИЕМ НОВЫХ ПРИЗНАКОВ
+X_train_r_f_final_new,X_test_r_f_final_new,y_train_r_f_new, y_test_r_f_new=prepare_r_forest_new(df_r_forest,df1,country_df,genres_df)
+# ПОЛУЧЕНИЕ ЛУЧШЕЙ МОДЕЛИ,ОТЧЕТА И ПРЕСКАЗАНИЯ МОДЕЛИ С ЛУЧШИМИ ГИПЕРПАРАМЕТРАМИ ПОДОБРАННЫМИ ПО КРОСС ВАЛИДАЦИИ
+best_model_new, predictions_r_f_new, report_r_f_new=learning_r_forest_new(X_train_r_f_final_new,X_test_r_f_final_new,y_train_r_f_new, y_test_r_f_new)
 
-# Новый признак: кол-во жанров для каждого фильма.
-df_r_forest["cnt_genres"]=df1["genres"].apply(len)
-X_r_forest_new=df_r_forest[["runtime","budget","year","only_genres","company","country","Budget_per_minute","cnt_genres"]]
-y_r_forest=df_r_forest["profitable"]
-
-
-cat_r_f_new=X_r_forest_new.select_dtypes(include=["str"]).columns
-col_r_f_new=X_r_forest_new.select_dtypes(include=["number"]).columns
-
-numeric_pipeline_new=Pipeline([
-    ("imput",SimpleImputer(strategy="median")),
-])
-categorial_pipeline_new=Pipeline([
-    ("encoder",OneHotEncoder(sparse_output=False,handle_unknown="ignore",drop="first"))
-])
-itog_preprocessing_r_f_new=ColumnTransformer([
-    ("kol",numeric_pipeline_new,col_r_f_new),
-    ("cat",categorial_pipeline_new,cat_r_f_new)
-])
-
-X_train_r_f_new,X_test_r_f_new,y_train_r_f,y_test_r_f=train_test_split(X_r_forest_new,y_r_forest,random_state=42,test_size=0.2,stratify=y_r_forest)
-X_train_r_f_final_new=itog_preprocessing_r_f_new.fit_transform(X_train_r_f_new)
-X_test_r_f_final_new=itog_preprocessing_r_f_new.transform(X_test_r_f_new)
-all_names_RF=(["country_"+c for c in country_df.columns]+["genre_s"+c for c in genres_df.columns]+list(itog_preprocessing_r_f_new.get_feature_names_out()))
-X_test_r_f_final_new=pd.DataFrame(np.concatenate([country_df.loc[X_test_r_f_new.index,:,],genres_df.loc[X_test_r_f_new.index,:,],X_test_r_f_final_new],axis=1),columns=all_names_RF)
-X_train_r_f_final_new=pd.DataFrame(np.concatenate([country_df.loc[X_train_r_f_new.index,:,],genres_df.loc[X_train_r_f_new.index,:,],X_train_r_f_final_new],axis=1),columns=all_names_RF)
-
-
-
-def train_model_RF(X_train, X_test, y_train, y_test):
-    grid=GridSearchCV(RandomForestClassifier(),parametrs_grid,cv=4,scoring="f1",n_jobs=-1)
-    grid.fit(X_train,y_train)
-    best_model=grid.best_estimator_
-    predictions=best_model.predict(X_test)
-    report=classification_report(y_test,predictions)
-    return best_model,predictions,report
-
-(best_model_new,predictions_r_f_new,
- report_r_f_new)=train_model_RF(X_train_r_f_final_new, X_test_r_f_final_new, y_train_r_f, y_test_r_f)
 
 print("FEAT.ENGIN")
 print(report_r_f_new)
