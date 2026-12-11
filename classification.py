@@ -3,24 +3,26 @@ from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler,OneHotEncoder
 from sklearn.compose import ColumnTransformer
 from sklearn.model_selection import train_test_split
-from sklearn.preprocessing import GridSearchCV,RandomizedSearchCV
+from sklearn.model_selection import GridSearchCV,RandomizedSearchCV
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import classification_report
 from FEATURE_ENGINERING import feature_engineering_r_forest_new
+from sklearn.metrics import roc_auc_score,f1_score,accuracy_score
 import numpy as np
+
 from sklearn.impute import SimpleImputer
 
 
 
 
 
-def r_forest(df1):
-    df_r_forest = df1.drop(columns=["genres", "production_companies", "production_countries"])
+def r_forest(movies):
+    df_r_forest = movies.drop(columns=["genres", "production_companies", "production_countries"])
     # ВОЗЬМЕМ ЗА ОСНОВУ ДАТАФРЕЙМ КОТОРЫЙ ИСПОЛЬЗОВАЛИ ДЛЯ ПРОШЛЫХ МОДЕЛЕЙ
     return df_r_forest
 
-def prepare_r_forest(df_r_forest):
-        X_r_forest = df_r_forest[["runtime", "budget", "year", "only_genres", "company", "country"]]
+def prepare_r_forest(df_r_forest,names_directors):
+        X_r_forest = df_r_forest[["runtime", "budget", "year", "only_genres", "company", "country","cnt_actors","cnt_crew","cnt_male_actors","cnt_female_actors"]+names_directors]
         y_r_forest = df_r_forest["profitable"]
         X_train_r_f, X_test_r_f, y_train_r_f, y_test_r_f = train_test_split(X_r_forest, y_r_forest, random_state=42,
                                                                             test_size=0.2, stratify=y_r_forest)
@@ -50,12 +52,29 @@ def learning_r_forest(X_train_r_f_final,X_test_r_f_final,y_train_r_f, y_test_r_f
     }
 
     model_r_f = RandomForestClassifier()
-    grid_r_f = GridSearchCV(model_r_f, parametrs_grid, cv=4, scoring="f1", n_jobs=-1)
+    grid_r_f = GridSearchCV(model_r_f, parametrs_grid, cv=4, scoring="precision", n_jobs=-1)
     grid_r_f.fit(X_train_r_f_final, y_train_r_f)
     best_model_grid = grid_r_f.best_estimator_
-    predictions_r_f_grid = best_model_grid.predict(X_test_r_f_final)
-    report_r_f_grid = classification_report(y_test_r_f, predictions_r_f_grid)
-    # print(report_r_f_grid)
+    predictions_r_f_grid_test = best_model_grid.predict(X_test_r_f_final)
+    predictions_r_f_grid_train = best_model_grid.predict(X_train_r_f_final)
+
+    # Создаю датафрейм для удебоного сравнения предсказаний модели на train and test
+    accuracy_train_rf_grid=accuracy_score(y_train_r_f,predictions_r_f_grid_train)
+    accuracy_test_rf_grid = accuracy_score(y_test_r_f, predictions_r_f_grid_test)
+    f1_train_rf_grid = f1_score(y_train_r_f, predictions_r_f_grid_train)
+    f1_test_rf_grid = f1_score(y_test_r_f, predictions_r_f_grid_test)
+    roc_auc_train_rf_grid = roc_auc_score(y_train_r_f, predictions_r_f_grid_train)
+    roc_auc_test_rf_grid = roc_auc_score(y_test_r_f, predictions_r_f_grid_test)
+    compare_train_test_gr=pd.DataFrame({
+        "accuracy_train":[accuracy_train_rf_grid],
+        "accuracy_test":[accuracy_test_rf_grid],
+        "f1_train":[f1_train_rf_grid],
+        "f1_test":[f1_test_rf_grid],
+        "roc_auc_train":[roc_auc_test_rf_grid],
+        "roc_auc_test":[roc_auc_train_rf_grid]
+    })
+
+
     # Можно сделать вывод: что используя только признаки которые домтупны до показа фильма("popularity" and "vote_average" эти признаки сипользовать нельзя посокльку может возникнуть DataLeakage)  модель достаточно плохо классифицирует оьекты
     # Следующим улучшением будет подбор параметров модели с помощью RandomizedSearchCV
     parametrs_rndm = {
@@ -65,11 +84,12 @@ def learning_r_forest(X_train_r_f_final,X_test_r_f_final,y_train_r_f, y_test_r_f
         "min_samples_leaf": [1, 2, 4, 8],
         "min_samples_split": [2, 5, 10, 20]}
 
-    rndm_r_f = RandomizedSearchCV(model_r_f, parametrs_rndm, n_iter=20, cv=4, scoring="f1")
+    rndm_r_f = RandomizedSearchCV(model_r_f, parametrs_rndm, n_iter=20, cv=4, scoring="precision")
     rndm_r_f.fit(X_train_r_f_final, y_train_r_f)
     best_model_rndm = rndm_r_f.best_estimator_
-    predictions_r_f_rndm = best_model_rndm.predict(X_test_r_f_final)
-    return best_model_rndm,best_model_grid,predictions_r_f_grid,predictions_r_f_rndm
+    predictions_r_f_rndm_test = best_model_rndm.predict(X_test_r_f_final)
+    predictions_r_f_rndm_train = best_model_rndm.predict(X_train_r_f_final)
+    return best_model_rndm,best_model_grid,predictions_r_f_grid_test,predictions_r_f_rndm_test,grid_r_f,rndm_r_f,compare_train_test_gr
 
 def prepare_r_forest_new(df_r_forest,df1,country_df,genres_df):
     df=feature_engineering_r_forest_new(df_r_forest,df1)

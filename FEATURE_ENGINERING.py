@@ -3,14 +3,14 @@ import numpy as np
 
 
 
-def feature_engineering_df1(df1):
-    df1=df1.copy()
+def feature_engineering_df1(movies):
+    movies=movies.copy()
     # Новые признаки:
     # Квадратичные признаки
-    df1["square_budget"] = df1["budget"] ** 2
+    movies["square_budget"] = movies["budget"] ** 2
     # Логарифмированные признаки:
-    df1["log_budget"] = np.log1p(df1["budget"])
-    return df1
+    movies["log_budget"] = np.log1p(movies["budget"])
+    return movies
 
 
 def feature_engineering_r_forest(df_r_forest):

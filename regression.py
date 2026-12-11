@@ -9,10 +9,10 @@ from sklearn.impute import SimpleImputer
 
 
 
-def linear_regression1(df1):
+def linear_regression1(movies):
     imputer=SimpleImputer(strategy="median")
-    X_linear_regression1 = df1[["square_budget", "log_budget", "runtime", "budget", "revenue", "popularity", "year"]]
-    y = df1["vote_average"]
+    X_linear_regression1 = movies[["square_budget", "log_budget", "runtime", "budget", "revenue", "popularity", "year","cnt_actors","cnt_crew","cnt_male_actors","cnt_female_actors"]]
+    y = movies["vote_average"]
     linear_model1 = LinearRegression()
     X_train_lr1, X_test_lr1, y_train_lr1, y_test_lr1 = train_test_split(X_linear_regression1, y, random_state=42)
     X_train_lr1_imputer = imputer.fit_transform(X_train_lr1)
@@ -32,17 +32,17 @@ def linear_regression1(df1):
     # из результатов предсказний можно понять что линейная регрессия, используя данные признаки довольно плохо выполняет свою задачу
     df_for_linear_model = pd.DataFrame(
         {"predictions": predictions_lr1.round(2), "residuals": residuals_abs_linear_model.round(2),
-         "real_target": y_test_lr1, "year": df1.loc[y_test_lr1.index, "year"]})
+         "real_target": y_test_lr1, "year": movies.loc[y_test_lr1.index, "year"]})
     # print(df_for_linear_model)
     # получили таблицу для более удобной визуализации ошибок модели
     return linear_model1,predictions_lr1,MSE_test_lr1,R2_lr1,df_for_linear_model
 
 
 
-def linear_regression2(df1):
+def linear_regression2(movies):
     imputer=SimpleImputer(strategy="median")
-    X_linear_regression2 = df1[["year", "country", "runtime", "budget", "revenue", "popularity", "only_genres", "company"]]
-    y = df1["vote_average"]
+    X_linear_regression2 = movies[["year", "country", "runtime", "budget", "revenue", "popularity", "only_genres", "company","cnt_actors","cnt_crew","cnt_male_actors","cnt_female_actors"]]
+    y = movies["vote_average"]
     X_train_lr2, X_test_lr2, y_train_lr2, y_test_lr2 = train_test_split(X_linear_regression2, y, random_state=42)
     X_train_numeric_lr2 = X_train_lr2.drop(columns=["only_genres", "country", "company"])
     X_test_numeric_lr2 = X_test_lr2.drop(columns=["only_genres", "country", "company"])
@@ -69,7 +69,7 @@ def regression_compare(MSE_test_lr1,MSE_lr2,R2_lr1,R2_lr2):
     print(f"MSE1:{MSE_test_lr1}")
     print(f"MSE2:{MSE_lr2}")
     print(f"R2_lr1:{R2_lr1}")
-    print(f"R2_lr1:{R2_lr2}")
+    print(f"R2_lr2:{R2_lr2}")
 
 # По результатм качетсва 2-х моделей можно сделать предположение что предсказывать рейтинг фильма благодаря линейной регрессии очень плохая идея
 # поскольку закономерности могут быть вообще не линейными
