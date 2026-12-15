@@ -6,8 +6,9 @@ from sklearn.model_selection import train_test_split
 from sklearn.model_selection import GridSearchCV,RandomizedSearchCV
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import classification_report
-from FEATURE_ENGINERING import feature_engineering_r_forest_new
+from .feature_engineering import feature_engineering_r_forest_new
 from sklearn.metrics import roc_auc_score,f1_score,accuracy_score
+from sklearn.feature_selection import RFE
 import numpy as np
 
 from sklearn.impute import SimpleImputer
@@ -70,8 +71,8 @@ def learning_r_forest(X_train_r_f_final,X_test_r_f_final,y_train_r_f, y_test_r_f
         "accuracy_test":[accuracy_test_rf_grid],
         "f1_train":[f1_train_rf_grid],
         "f1_test":[f1_test_rf_grid],
-        "roc_auc_train":[roc_auc_test_rf_grid],
-        "roc_auc_test":[roc_auc_train_rf_grid]
+        "roc_auc_train":[roc_auc_train_rf_grid],
+        "roc_auc_test":[roc_auc_test_rf_grid]
     })
 
 
@@ -128,15 +129,20 @@ def prepare_r_forest_new(df_r_forest,df1,country_df,genres_df):
 
 
 def learning_r_forest_new(X_train_r_f_final_new,X_test_r_f_final_new,y_train_r_f_new, y_test_r_f_new):
+    pipeline=Pipeline([
+        ("rfe",RFE(RandomForestClassifier(),step=7)),
+        ("main_model",RandomForestClassifier(random_state=42))
+    ])
     parametrs_grid = {
-        "criterion": ["gini", "entropy"],
-        "n_estimators": [100, 200],
-        "max_depth": [None, 10, 20],
-        "min_samples_leaf": [1, 2],
-        "min_samples_split": [2, 5]
+        "main_model__criterion": ["gini", "entropy"],
+        "main_model__n_estimators": [100, 200],
+        "main_model__max_depth": [3,5,8,10],
+        "main_model__min_samples_leaf": [1, 2],
+        "main_model__min_samples_split": [2, 5],
+        "rfe__n_features_to_select":[5,8,10]
     }
     def train_model_RF(X_train, X_test, y_train, y_test):
-        grid = GridSearchCV(RandomForestClassifier(), parametrs_grid, cv=4, scoring="f1", n_jobs=-1)
+        grid = GridSearchCV(pipeline, parametrs_grid, cv=4, scoring="f1", n_jobs=-1)
         grid.fit(X_train, y_train)
         best_model = grid.best_estimator_
         predictions = best_model.predict(X_test)

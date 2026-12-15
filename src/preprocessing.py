@@ -5,7 +5,9 @@ from sklearn.model_selection import train_test_split
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler,OneHotEncoder
 from sklearn.compose import ColumnTransformer
-from credits import prepare_credits
+from .credits import prepare_credits
+
+
 def prepare_data():
     df=pd.read_csv("data/tmdb_5000_movies.csv")
     movies=df.copy()

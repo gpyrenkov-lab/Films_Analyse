@@ -1,7 +1,4 @@
-import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
-import numpy as np
-import seaborn as sns
 import matplotlib.pyplot as plt
 from sklearn.linear_model import LinearRegression
 from sklearn.preprocessing import OneHotEncoder,StandardScaler,MultiLabelBinarizer
@@ -10,11 +7,11 @@ from sklearn.metrics import classification_report,mean_squared_error,r2_score
 from sklearn.impute import SimpleImputer
 from sklearn.pipeline import Pipeline
 from sklearn.compose import ColumnTransformer
-from preprocessing import prepare_data
-from visualization import rating_films,budget_films,films_period,ratings_by_genres
-from regression import linear_regression1,linear_regression2,regression_compare
-from FEATURE_ENGINERING import feature_engineering_r_forest,feature_engineering_df1
-from classification import r_forest,learning_r_forest,prepare_r_forest,prepare_r_forest_new,learning_r_forest_new
+from src.preprocessing import prepare_data
+from src.visualization import rating_films,budget_films,films_period
+from src.regression import linear_regression1
+from src.feature_engineering import feature_engineering_r_forest,feature_engineering_df1
+from src.classification import r_forest,learning_r_forest,prepare_r_forest,prepare_r_forest_new,learning_r_forest_new
 
 
 movies,genres_df,country_df,names_directors=prepare_data()
@@ -94,19 +91,20 @@ print(f"Стран:{movies["country"].nunique()}")
 #
 print("----------------------------------------------------")
 # # ТЕПЕРЬ ПЕРЕХОДИМ К ЗАДАЧАМ КЛАССИФИКАЦИИ
-# # ОСНОВНАЯ ЦЕЛЬ И ЗАДАЧА ДАННОГО ИССЛЕДОВАНИЯ-ИССЛЕДОВАТЬ ВОЗМОЖНОСТЬ ПРОГНОЗИРОВАНИЯ ПРИБЫЛЬНОСТИ ФИЛЬМА НА ОСНОВЕ ЕГО ХАРАКТЕРИСТИК,
+# # ОСНОВНАЯ ЦЕЛЬ И ЗАДАЧА ДАННОГО ИССЛЕДОВАНИЯ-ИССЛЕДОВАТЬ ВОЗМОЖНОСТЬ ОПРЕДЕЛЕНИЯ ФИЛЬМА К КАТЕГОРИЯМ(ОКУПИТЬСЯ ИЛИ НЕТ) НА ОСНОВЕ ЕГО ХАРАКТЕРИСТИК,
 # # ДОСТУПНЫХ ДО ВЫХОДА В ПРОКАТ.
 #
 # # Пытаемся отнести фильм к классу окупится или нет, еще до показа самого фильма.
-df_r_forest=feature_engineering_r_forest(movies)
 df_r_forest=r_forest(movies)
-
 df_r_forest=feature_engineering_r_forest(df_r_forest)
+
+
+# df_r_forest=feature_engineering_r_forest(df_r_forest)
 X_train_r_f_final,X_test_r_f_final,y_train_r_f, y_test_r_f=prepare_r_forest(df_r_forest,names_directors)
 best_model_rndm,best_model_grid,predictions_r_f_grid,predictions_r_f_rndm,grid_r_f,rndm_r_f,compare_train_test_gr=learning_r_forest(X_train_r_f_final,X_test_r_f_final,y_train_r_f, y_test_r_f)
-print(compare_train_test_gr)
-
-
+# print(compare_train_test_gr)
+#
+#
 report_r_f_grid = classification_report(y_test_r_f, predictions_r_f_grid)
 report_r_f_rndm = classification_report(y_test_r_f, predictions_r_f_rndm)
 
@@ -161,6 +159,7 @@ print(rndm_r_f.best_params_)
 #
 # СОЗДАНИЕ  МОДЕЛИ RANDOM_FOREST С ДОБАВЛЕНИЕМ НОВЫХ ПРИЗНАКОВ
 X_train_r_f_final_new,X_test_r_f_final_new,y_train_r_f_new, y_test_r_f_new=prepare_r_forest_new(df_r_forest, movies, country_df, genres_df)
+
 # ПОЛУЧЕНИЕ ЛУЧШЕЙ МОДЕЛИ,ОТЧЕТА И ПРЕСКАЗАНИЯ МОДЕЛИ С ЛУЧШИМИ ГИПЕРПАРАМЕТРАМИ ПОДОБРАННЫМИ ПО КРОСС ВАЛИДАЦИИ
 best_model_new, predictions_r_f_new, report_r_f_new=learning_r_forest_new(X_train_r_f_final_new,X_test_r_f_final_new,y_train_r_f_new, y_test_r_f_new)
 
@@ -173,11 +172,11 @@ print(report_r_f_grid)
 
 
 
-feature_importance=pd.DataFrame({
-    "feature":X_train_r_f_final_new.columns,
-    "importance":best_model_new.feature_importances_
-})
-feature_importance=feature_importance.sort_values(by="importance",ascending=False)
+# feature_importance=pd.DataFrame({
+#     "feature":X_train_r_f_final_new.columns,
+#     "importance":best_model_new.feature_importances_
+# })
+# feature_importance=feature_importance.sort_values(by="importance",ascending=False)
 
 #
 #                      feature        importance
