@@ -12,6 +12,7 @@ from src.visualization import rating_films,budget_films,films_period
 from src.regression import linear_regression1
 from src.feature_engineering import feature_engineering_r_forest,feature_engineering_df1
 from src.classification import r_forest,learning_r_forest,prepare_r_forest,prepare_r_forest_new,learning_r_forest_new
+from src.baseline import dummy_classifier
 
 
 movies,genres_df,country_df,names_directors=prepare_data()
@@ -45,7 +46,7 @@ films_period(movies)
 # # # ПЕРЕХОДИМ К ОБУЧЕНИЮ  МОДЕЛЕЙ ДЛЯ РАЗЛИЧНЫХ ЗАДАЧ
 # # # 1.1 СПЕРВА ОБУЧИМ МНОЖЕСТВЕННУЮ ЛИНЕЙНУЮ РЕГРЕССИЮ
 # # # ПЫТАЕМСЯ ПРЕДСКАЗАТЬ РЕЙТИНГ ФИЛЬМА ИСПОЛЬЗУЯ САМЫЕ ОСНОВНЫЕ КОЛИЧЕСТВЕННЫЕ ПРИЗНАКИ
-linear_model1,predictions_lr1,MSE_test_lr1,R2_lr1,df_for_linear_model=linear_regression1(movies)
+# linear_model1,predictions_lr1,MSE_test_lr1,R2_lr1,df_for_linear_model=linear_regression1(movies)
 #
 #
 #
@@ -105,9 +106,11 @@ best_model_rndm,best_model_grid,predictions_r_f_grid,predictions_r_f_rndm,grid_r
 # print(compare_train_test_gr)
 #
 #
-report_r_f_grid = classification_report(y_test_r_f, predictions_r_f_grid)
-report_r_f_rndm = classification_report(y_test_r_f, predictions_r_f_rndm)
-
+# report_r_f_grid = classification_report(y_test_r_f, predictions_r_f_grid)
+# report_r_f_rndm = classification_report(y_test_r_f, predictions_r_f_rndm)
+# Добавляем метрики базовой модели после обучения.
+report_dummy_classifier_r_forest=dummy_classifier(X_train_r_f_final,y_train_r_f,X_test_r_f_final,y_test_r_f)
+print(report_dummy_classifier_r_forest)
 # print(report_r_f_grid)
 # # REPORT_R_F_GRID
 # #               precision    recall  f1-score   support
@@ -139,8 +142,8 @@ report_r_f_rndm = classification_report(y_test_r_f, predictions_r_f_rndm)
 # # 0    2218
 #
 #
-print(grid_r_f.best_params_)
-print(rndm_r_f.best_params_)
+# print(grid_r_f.best_params_)
+# print(rndm_r_f.best_params_)
 # МОЖНО ЗАМЕТИТЬ ЧТО С ИЗМЕНЕНИЕМ С GridSearchCV на RandomizedSearchCV УЛУЧШИЛИСЬ Precision для класса 0, повысился f1_score для 1 класса
 # ЛУЧШИЕ ПАРАМЕТРЫ КАЖДОГО МЕТОДА ПОДБОРА ГИПЕРПАРАМЕТРОВ:
 # GridSearchCV: {'criterion': 'gini', 'max_depth': 10, 'min_samples_leaf': 1, 'min_samples_split': 2, 'n_estimators': 100}
@@ -158,17 +161,17 @@ print(rndm_r_f.best_params_)
 #
 #
 # СОЗДАНИЕ  МОДЕЛИ RANDOM_FOREST С ДОБАВЛЕНИЕМ НОВЫХ ПРИЗНАКОВ
-X_train_r_f_final_new,X_test_r_f_final_new,y_train_r_f_new, y_test_r_f_new=prepare_r_forest_new(df_r_forest, movies, country_df, genres_df)
+# X_train_r_f_final_new,X_test_r_f_final_new,y_train_r_f_new, y_test_r_f_new=prepare_r_forest_new(df_r_forest, movies, country_df, genres_df)
 
 # ПОЛУЧЕНИЕ ЛУЧШЕЙ МОДЕЛИ,ОТЧЕТА И ПРЕСКАЗАНИЯ МОДЕЛИ С ЛУЧШИМИ ГИПЕРПАРАМЕТРАМИ ПОДОБРАННЫМИ ПО КРОСС ВАЛИДАЦИИ
-best_model_new, predictions_r_f_new, report_r_f_new=learning_r_forest_new(X_train_r_f_final_new,X_test_r_f_final_new,y_train_r_f_new, y_test_r_f_new)
+# best_model_new, predictions_r_f_new, report_r_f_new=learning_r_forest_new(X_train_r_f_final_new,X_test_r_f_final_new,y_train_r_f_new, y_test_r_f_new)
 
 
 print("FEAT.ENGIN")
-print(report_r_f_new)
+# print(report_r_f_new)
 # Сравнение модели RandomForest с доб. новых признаков с обычной моделью с базовыми признаками
 print("NORMAL")
-print(report_r_f_grid)
+# print(report_r_f_grid)
 
 
 
