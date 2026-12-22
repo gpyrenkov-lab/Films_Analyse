@@ -39,25 +39,28 @@ def prepare_r_forest(df_r_forest,names_directors):
             ("col", StandardScaler(), col_r_f),
             ("cat", OneHotEncoder(sparse_output=False, handle_unknown="ignore", drop="first"), cat_r_f)
         ])
-        X_train_r_f_final = itog_preprocessing_r_f.fit_transform(X_train_r_f)
-        X_test_r_f_final = itog_preprocessing_r_f.transform(X_test_r_f)
-        return X_train_r_f_final, X_test_r_f_final, y_train_r_f, y_test_r_f
 
-def learning_r_forest(X_train_r_f_final,X_test_r_f_final,y_train_r_f, y_test_r_f):
+        return X_train_r_f, X_test_r_f, y_train_r_f, y_test_r_f,itog_preprocessing_r_f
+
+def learning_r_forest(X_train_r_f, X_test_r_f, y_train_r_f, y_test_r_f, itog_preprocessing_r_f):
     parametrs_grid = {
-        "criterion": ["gini", "entropy"],
-        "n_estimators": [100, 200],
-        "max_depth": [None, 10, 20],
-        "min_samples_leaf": [1, 2],
-        "min_samples_split": [2, 5]
+        "model__criterion": ["gini", "entropy"],
+        "model__n_estimators": [100, 200],
+        "model__max_depth": [None, 10, 20],
+        "model__min_samples_leaf": [1, 2],
+        "model__min_samples_split": [2, 5]
     }
+    pipeline=Pipeline([
+        ("itog_preprocessing_r_f",itog_preprocessing_r_f),
+        ("model",RandomForestClassifier())
+    ])
 
-    model_r_f = RandomForestClassifier()
-    grid_r_f = GridSearchCV(model_r_f, parametrs_grid, cv=4, scoring="precision", n_jobs=-1)
-    grid_r_f.fit(X_train_r_f_final, y_train_r_f)
+
+    grid_r_f = GridSearchCV(pipeline, parametrs_grid, cv=4, scoring="precision", n_jobs=-1)
+    grid_r_f.fit(X_train_r_f, y_train_r_f)
     best_model_grid = grid_r_f.best_estimator_
-    predictions_r_f_grid_test = best_model_grid.predict(X_test_r_f_final)
-    predictions_r_f_grid_train = best_model_grid.predict(X_train_r_f_final)
+    predictions_r_f_grid_test = best_model_grid.predict(X_test_r_f)
+    predictions_r_f_grid_train = best_model_grid.predict(X_train_r_f)
 
     # Создаю датафрейм для удебоного сравнения предсказаний модели на train and test
     accuracy_train_rf_grid=accuracy_score(y_train_r_f,predictions_r_f_grid_train)
@@ -79,17 +82,17 @@ def learning_r_forest(X_train_r_f_final,X_test_r_f_final,y_train_r_f, y_test_r_f
     # Можно сделать вывод: что используя только признаки которые домтупны до показа фильма("popularity" and "vote_average" эти признаки сипользовать нельзя посокльку может возникнуть DataLeakage)  модель достаточно плохо классифицирует оьекты
     # Следующим улучшением будет подбор параметров модели с помощью RandomizedSearchCV
     parametrs_rndm = {
-        "criterion": ["gini", "entropy"],
-        "n_estimators": [100, 200, 300, 400, 500],
-        "max_depth": [None, 10, 20, 40, 50],
-        "min_samples_leaf": [1, 2, 4, 8],
-        "min_samples_split": [2, 5, 10, 20]}
+        "model__criterion": ["gini", "entropy"],
+        "model__n_estimators": [100, 200, 300, 400, 500],
+        "model__max_depth": [None, 10, 20, 40, 50],
+        "model__min_samples_leaf": [1, 2, 4, 8],
+        "model__min_samples_split": [2, 5, 10, 20]}
 
-    rndm_r_f = RandomizedSearchCV(model_r_f, parametrs_rndm, n_iter=20, cv=4, scoring="precision")
-    rndm_r_f.fit(X_train_r_f_final, y_train_r_f)
+    rndm_r_f = RandomizedSearchCV(pipeline, parametrs_rndm, n_iter=20, cv=4, scoring="precision")
+    rndm_r_f.fit(X_train_r_f, y_train_r_f)
     best_model_rndm = rndm_r_f.best_estimator_
-    predictions_r_f_rndm_test = best_model_rndm.predict(X_test_r_f_final)
-    predictions_r_f_rndm_train = best_model_rndm.predict(X_train_r_f_final)
+    predictions_r_f_rndm_test = best_model_rndm.predict(X_test_r_f)
+    predictions_r_f_rndm_train = best_model_rndm.predict(X_train_r_f)
     return best_model_rndm,best_model_grid,predictions_r_f_grid_test,predictions_r_f_rndm_test,grid_r_f,rndm_r_f,compare_train_test_gr
 
 def prepare_r_forest_new(df_r_forest,df1,country_df,genres_df):

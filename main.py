@@ -12,7 +12,7 @@ from src.visualization import rating_films,budget_films,films_period
 from src.regression import linear_regression1
 from src.feature_engineering import feature_engineering_r_forest,feature_engineering_df1
 from src.classification import r_forest,learning_r_forest,prepare_r_forest,prepare_r_forest_new,learning_r_forest_new
-
+from src.feature_selection import feature_selection_r_f
 
 movies,genres_df,country_df,names_directors=prepare_data()
 movies=feature_engineering_df1(movies)
@@ -95,8 +95,16 @@ print("----------------------------------------------------")
 # # ДОСТУПНЫХ ДО ВЫХОДА В ПРОКАТ.
 #
 # # Пытаемся отнести фильм к классу окупится или нет, еще до показа самого фильма.
+
 df_r_forest=r_forest(movies)
 df_r_forest=feature_engineering_r_forest(df_r_forest)
+print(df_r_forest[df_r_forest["budget"]==0].shape)
+print("Количество фильмов:", len(df_r_forest))
+print("Распределение классов:")
+print(df_r_forest["profitable"].value_counts())
+print("Доля классов:")
+print(df_r_forest["profitable"].value_counts(normalize=True))
+
 
 
 # df_r_forest=feature_engineering_r_forest(df_r_forest)
@@ -105,10 +113,12 @@ best_model_rndm,best_model_grid,predictions_r_f_grid,predictions_r_f_rndm,grid_r
 # print(compare_train_test_gr)
 #
 #
-report_r_f_grid = classification_report(y_test_r_f, predictions_r_f_grid)
-report_r_f_rndm = classification_report(y_test_r_f, predictions_r_f_rndm)
+# report_r_f_grid = classification_report(y_test_r_f, predictions_r_f_grid)
+# report_r_f_rndm = classification_report(y_test_r_f, predictions_r_f_rndm)
 
-# print(report_r_f_grid)
+
+print("Используем признаки без селекции")
+print("-------------------------------------------------")
 # # REPORT_R_F_GRID
 # #               precision    recall  f1-score   support
 # #
@@ -129,18 +139,48 @@ report_r_f_rndm = classification_report(y_test_r_f, predictions_r_f_rndm)
 # #     accuracy                           0.76       961
 # #    macro avg       0.76      0.76      0.76       961
 # # weighted avg       0.76      0.76      0.76       961
+print("------------------------------------------------------")
+
+
+predictions_r_f_grid_sel,predictions_r_f_rndm_sel=feature_selection_r_f(y_train_r_f,X_train_r_f_final,X_test_r_f_final,best_model_grid,best_model_rndm)
+print("REPORT_R_F_GRID_SEL")
+report_grid_sel=classification_report(y_test_r_f,predictions_r_f_grid_sel)
+print(report_grid_sel)
+# REPORT_R_F_GRID_SEL
+#               precision    recall  f1-score   support
 #
-# # print(report_r_f_rndm)
+#            0       0.76      0.70      0.73       444
+#            1       0.76      0.81      0.79       517
 #
+#     accuracy                           0.76       961
+#    macro avg       0.76      0.76      0.76       961
+# weighted avg       0.76      0.76      0.76       961
 #
+# REPORT_R_F_RANDOM_SEL
+#               precision    recall  f1-score   support
+#
+#            0       0.76      0.72      0.74       444
+#            1       0.77      0.80      0.78       517
+#
+#     accuracy                           0.76       961
+#    macro avg       0.76      0.76      0.76       961
+# weighted avg       0.76      0.76      0.76       961
+#
+print("REPORT_R_F_RANDOM_SEL")
+report_rndm_sel=classification_report(y_test_r_f,predictions_r_f_rndm_sel)
+print(report_rndm_sel)
+
+
+
+
 # # print(df_r_forest["profitable"].value_counts())
 # # Можно заметить что сильного дисбаланса классов не прослеживается:
 # # 1    2585
 # # 0    2218
 #
 #
-print(grid_r_f.best_params_)
-print(rndm_r_f.best_params_)
+# print(grid_r_f.best_params_)
+# print(rndm_r_f.best_params_)
 # МОЖНО ЗАМЕТИТЬ ЧТО С ИЗМЕНЕНИЕМ С GridSearchCV на RandomizedSearchCV УЛУЧШИЛИСЬ Precision для класса 0, повысился f1_score для 1 класса
 # ЛУЧШИЕ ПАРАМЕТРЫ КАЖДОГО МЕТОДА ПОДБОРА ГИПЕРПАРАМЕТРОВ:
 # GridSearchCV: {'criterion': 'gini', 'max_depth': 10, 'min_samples_leaf': 1, 'min_samples_split': 2, 'n_estimators': 100}
@@ -158,17 +198,17 @@ print(rndm_r_f.best_params_)
 #
 #
 # СОЗДАНИЕ  МОДЕЛИ RANDOM_FOREST С ДОБАВЛЕНИЕМ НОВЫХ ПРИЗНАКОВ
-X_train_r_f_final_new,X_test_r_f_final_new,y_train_r_f_new, y_test_r_f_new=prepare_r_forest_new(df_r_forest, movies, country_df, genres_df)
+# X_train_r_f_final_new,X_test_r_f_final_new,y_train_r_f_new, y_test_r_f_new=prepare_r_forest_new(df_r_forest, movies, country_df, genres_df)
 
 # ПОЛУЧЕНИЕ ЛУЧШЕЙ МОДЕЛИ,ОТЧЕТА И ПРЕСКАЗАНИЯ МОДЕЛИ С ЛУЧШИМИ ГИПЕРПАРАМЕТРАМИ ПОДОБРАННЫМИ ПО КРОСС ВАЛИДАЦИИ
-best_model_new, predictions_r_f_new, report_r_f_new=learning_r_forest_new(X_train_r_f_final_new,X_test_r_f_final_new,y_train_r_f_new, y_test_r_f_new)
+# best_model_new, predictions_r_f_new, report_r_f_new=learning_r_forest_new(X_train_r_f_final_new,X_test_r_f_final_new,y_train_r_f_new, y_test_r_f_new)
 
 
-print("FEAT.ENGIN")
-print(report_r_f_new)
+# print("FEAT.ENGIN")
+# print(report_r_f_new)
 # Сравнение модели RandomForest с доб. новых признаков с обычной моделью с базовыми признаками
-print("NORMAL")
-print(report_r_f_grid)
+# print("NORMAL")
+# print(report_r_f_grid)
 
 
 

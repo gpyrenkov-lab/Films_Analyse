@@ -15,6 +15,8 @@ def feature_engineering_df1(movies):
 
 def feature_engineering_r_forest(df_r_forest):
     df_r_forest=df_r_forest.copy()
+    valid_films=(df_r_forest["revenue"]>0)&(df_r_forest["budget"]>0)
+    df_r_forest=df_r_forest.loc[valid_films].copy()
     # СОЗДАДИМ ЦЕЛЕВУЮ ПЕРЕМЕННУЮ - "ОКУПИЛСЯ ЛИ ФИЛЬМ?"
     df_r_forest["profitable"]=(df_r_forest["revenue"]>df_r_forest["budget"]).astype(int)
     return df_r_forest
